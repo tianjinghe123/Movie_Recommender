@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ user.username }} 的推荐</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f5f5f5; color: #333; }
+        .navbar { background: #2c3e50; padding: 1rem 2rem; display: flex; gap: 1.5rem; }
+        .navbar a { color: #ecf0f1; text-decoration: none; font-size: 1.05rem; }
+        .navbar a:hover { color: #3498db; }
+        .container { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+        h1, h2 { color: #2c3e50; margin-bottom: 0.75rem; }
+        .section { background: white; padding: 1.5rem; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; }
+        .toggle { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        .toggle a { padding: 0.4rem 1rem; border-radius: 6px; text-decoration: none; color: #333; background: #eee; }
+        .toggle a.active { background: #667eea; color: white; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #2c3e50; color: white; padding: 0.6rem 0.75rem; text-align: left; }
+        td { padding: 0.6rem 0.75rem; border-bottom: 1px solid #eee; }
+        .tag { display: inline-block; background: #667eea; color: white; padding: 0.15rem 0.5rem; border-radius: 4px; margin: 0.1rem; font-size: 0.8rem; }
+        .score { color: #e67e22; font-weight: bold; }
+        .rating-form { display: flex; gap: 0.5rem; align-items: center; margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px; }
+        .rating-form select, .rating-form input { padding: 0.4rem 0.75rem; border: 1px solid #ddd; border-radius: 6px; }
+        .rating-form button { background: #27ae60; color: white; border: none; padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; }
+        .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .charts img { width: 100%; border-radius: 8px; }
+        @media (max-width: 700px) { .charts { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/">首页</a>
+        <a href="/movies">电影库</a>
+        <a href="/users">用户管理</a>
+        <a href="/stats">数据统计</a>
+    </nav>
+    <div class="container">
+        <h1>{{ user.username }} 的个人页</h1>
+        <p style="color:#888;margin-bottom:1rem;">已评分 {{ user.rated_count }} 部电影</p>
+
+        <div class="section">
+            <h2>我的评分记录</h2>
+            <table>
+                <thead><tr><th>电影</th><th>年份</th><th>类型</th><th>TMDB评分</th><th>我的评分</th></tr></thead>
+                <tbody>
+                {% for m, s in rated_list %}
+                <tr>
+                    <td>{{ m.title }}</td>
+                    <td>{{ m.year }}</td>
+                    <td>{% for g in m.genres %}<span class="tag">{{ g }}</span>{% endfor %}</td>
+                    <td>{{ m.rating }}</td>
+                    <td class="score">{{ s }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+
+            <form class="rating-form" method="POST" action="/rate">
+                <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                <span>新增评分：</span>
+                <select name="movie_id">
+                    {% for m in all_movies %}
+                    <option value="{{ m.movie_id }}">{{ m.title }}</option>
+                    {% endfor %}
+                </select>
+                <input type="number" name="score" min="0" max="10" step="0.5" value="8.0" style="width:80px;">
+                <button type="submit">提交评分</button>
+            </form>
+        </div>
+
+        <div class="section">
+            <h2>推荐结果</h2>
+            <div class="toggle">
+                <a href="?cf=1" class="{{ 'active' if use_cf else '' }}">协同过滤</a>
+                <a href="?cf=0" class="{{ '' if use_cf else 'active' }}">基于内容</a>
+            </div>
+            {% if recommendations %}
+            <table>
+                <thead><tr><th>电影</th><th>年份</th><th>类型</th><th>TMDB评分</th><th>预测分</th></tr></thead>
+                <tbody>
+                {% for m, s in recommendations %}
+                <tr>
+                    <td>{{ m.title }}</td>
+                    <td>{{ m.year }}</td>
+                    <td>{% for g in m.genres %}<span class="tag">{{ g }}</span>{% endfor %}</td>
+                    <td>{{ m.rating }}</td>
+                    <td class="score">{{ s }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p style="color:#888;">暂无足够数据生成推荐，请先评分更多电影。</p>
+            {% endif %}
+        </div>
+
+        {% if dist_chart or genre_chart %}
+        <div class="section">
+            <h2>可视化分析</h2>
+            <div class="charts">
+                {% if dist_chart %}
+                <div><img src="{{ url_for('static', filename='charts/' + dist_chart) }}" alt="评分分布"></div>
+                {% endif %}
+                {% if genre_chart %}
+                <div><img src="{{ url_for('static', filename='charts/' + genre_chart) }}" alt="类型偏好"></div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>
