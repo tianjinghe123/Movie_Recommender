@@ -143,21 +143,34 @@ def stats():
 
 def main():
     init_db()
-    # 如果没有电影数据，自动爬取一些
     if get_movie_count() == 0:
-        print("数据库为空，正在从 TMDB 爬取电影数据...")
         api_key = os.environ.get("TMDB_API_KEY", "")
         crawler = TMDBCrawler(api_key)
         if api_key:
-            movies = crawler.crawl_top_rated(pages=2)
-            if not movies:
-                movies = crawler.crawl_popular(pages=2)
+            print("=" * 50)
+            print("正在从 TMDB 批量爬取电影数据 (目标 10,000 部)...")
+            print("预计耗时 3-5 分钟，请耐心等待")
+            print("=" * 50)
+            movies = crawler.crawl_bulk(target=10000)
+            if movies:
+                print("正在写入数据库...")
+                for m in movies:
+                    insert_movie(m)
+                print(f"已导入 {len(movies)} 部电影到数据库")
+                # 为高分电影补充导演信息
+                crawler.fetch_directors_for_top(movies, top_n=200)
+                print("正在更新导演信息...")
+                for m in movies:
+                    if m.director:
+                        insert_movie(m)
         else:
-            print("未设置 TMDB_API_KEY，将使用内置示例数据")
+            print("未设置 TMDB_API_KEY，使用内置示例数据 (30 部)")
+            print("获取 API Key: https://www.themoviedb.org/settings/api")
+            print("设置方式: set TMDB_API_KEY=your_key  (Windows)")
             movies = _seed_data()
-        for m in movies:
-            insert_movie(m)
-        print(f"已导入 {len(movies)} 部电影")
+            for m in movies:
+                insert_movie(m)
+            print(f"已导入 {len(movies)} 部电影")
 
     if get_user_count() == 0:
         _seed_users()
