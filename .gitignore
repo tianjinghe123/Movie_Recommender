@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+data/movies.db
+static/charts/*.png
+.env
+.venv/
+*.egg-info/
