@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}我的评分 - 电影推荐系统{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="text-white"><i class="fa-solid fa-star text-danger me-2"></i>已评分电影清单</h2>
+            <p class="text-secondary mb-0">这里记录了你在系统中打过分的所有电影 (共 {{ rated_list|length }} 部)</p>
+        </div>
+        <a href="{{ url_for('movies') }}" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-plus me-1"></i>去打分更多电影</a>
+    </div>
+
+    <!-- 评分列表 -->
+    {% if rated_list %}
+    <div class="card bg-dark border-secondary overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">电影</th>
+                        <th>电影名称</th>
+                        <th>电影类别</th>
+                        <th style="width: 100px;">上映年份</th>
+                        <th style="width: 120px;" class="text-warning text-center">我的评分</th>
+                        <th style="width: 250px;" class="text-center">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in rated_list %}
+                    <tr>
+                        <!-- 迷你海报 -->
+                        <td>
+                            {% if item.poster_url %}
+                            <img src="{{ item.poster_url }}" class="rounded" alt="{{ item.title }}" style="width: 45px; height: 65px; object-fit: cover;">
+                            {% else %}
+                            <div class="bg-secondary bg-opacity-25 rounded d-flex align-items-center justify-content-center text-secondary" style="width: 45px; height: 65px;">
+                                <i class="fa-solid fa-film" style="font-size: 1rem;"></i>
+                            </div>
+                            {% endif %}
+                        </td>
+                        <!-- 标题 -->
+                        <td>
+                            <a href="{{ url_for('movie_detail', movie_id=item.movie_id) }}" class="text-white text-decoration-none font-weight-bold">
+                                {{ item.title }}
+                            </a>
+                        </td>
+                        <!-- 类别 -->
+                        <td>
+                            {% for g in item.genre.split(',') %}
+                            <span class="badge bg-secondary me-1" style="font-size: 0.75rem;">{{ g }}</span>
+                            {% endfor %}
+                        </td>
+                        <!-- 年份 -->
+                        <td class="font-monospace text-secondary">{{ item.year }}</td>
+                        <!-- 评分 -->
+                        <td class="text-warning text-center font-weight-bold fs-5">{{ item.score }}</td>
+                        <!-- 操作列 -->
+                        <td>
+                            <div class="d-flex justify-content-center gap-2">
+                                <!-- 修改评分折叠按钮 -->
+                                <button class="btn btn-sm btn-outline-light" type="button" data-bs-toggle="collapse" data-bs-target="#editCollapse-{{ item.movie_id }}">
+                                    <i class="fa-solid fa-pen-to-square me-1"></i>修改
+                                </button>
+                                <!-- 删除评分 -->
+                                <a href="{{ url_for('remove_rating', movie_id=item.movie_id) }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('确定要删除对这本电影的评分吗？')">
+                                    <i class="fa-solid fa-trash-can me-1"></i>删除
+                                </a>
+                            </div>
+                            
+                            <!-- 修改评分的小表单折叠框 -->
+                            <div class="collapse mt-2" id="editCollapse-{{ item.movie_id }}">
+                                <form action="{{ url_for('rate') }}" method="POST" class="d-flex gap-1 justify-content-center p-2 bg-black rounded">
+                                    <input type="hidden" name="movie_id" value="{{ item.movie_id }}">
+                                    <input type="number" name="score" min="1" max="10" step="0.5" class="form-control form-control-sm bg-dark text-white border-secondary" style="width: 70px;" value="{{ item.score }}" required>
+                                    <button type="submit" class="btn btn-warning btn-sm">更新</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-secondary bg-dark border-secondary text-secondary py-5 text-center my-4">
+        <i class="fa-solid fa-star-half-stroke fs-1 mb-3 text-secondary"></i>
+        <h5>暂无已打分电影记录</h5>
+        <p class="mb-3">评分有助于推荐系统更好地学习您的兴趣偏好！</p>
+        <a href="{{ url_for('movies') }}" class="btn btn-danger btn-sm px-4"><i class="fa-solid fa-film me-2"></i>前往电影库打分</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

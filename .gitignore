@@ -6,3 +6,10 @@ static/charts/*.png
 .env
 .venv/
 *.egg-info/
+# 忽略 SQLite 本地数据库目录及文件
+database/
+*.db
+
+# 忽略 PyCharm 的本地连接与个人配置文件
+.idea/dataSources.local.xml
+.idea/workspace.xml

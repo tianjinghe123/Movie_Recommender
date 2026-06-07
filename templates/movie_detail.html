@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}{{ movie.title }} - 电影推荐系统{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row g-4">
+        <!-- 左侧：电影海报与用户个人评分 -->
+        <div class="col-md-4">
+            <div class="card p-2 text-center bg-dark border-secondary">
+                {% if movie.poster_url %}
+                <img src="{{ movie.poster_url }}" class="img-fluid rounded mb-3" alt="{{ movie.title }}" style="width: 100%; max-height: 480px; object-fit: cover;">
+                {% else %}
+                <div class="bg-secondary bg-opacity-25 rounded d-flex flex-column align-items-center justify-content-center text-secondary mb-3" style="height: 400px; width: 100%;">
+                    <i class="fa-solid fa-film fs-1 mb-2 text-danger"></i>
+                    <span>暂无海报图片</span>
+                </div>
+                {% endif %}
+
+                <!-- 用户打分框 -->
+                <div class="p-3 bg-black rounded text-start">
+                    <h6 class="text-white mb-3"><i class="fa-solid fa-star text-warning me-2"></i>我的评分评分</h6>
+                    {% if my_rating is not none %}
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-secondary small">您已给出评分:</span>
+                        <span class="fs-4 text-warning font-weight-bold">{{ my_rating }} <span class="small text-secondary" style="font-size: 0.8rem;">/ 10</span></span>
+                    </div>
+                    <div class="row g-1">
+                        <div class="col-6">
+                            <button class="btn btn-sm btn-outline-light w-100" data-bs-toggle="collapse" data-bs-target="#editRatingCollapse">修改</button>
+                        </div>
+                        <div class="col-6">
+                            <a href="{{ url_for('remove_rating', movie_id=movie.movie_id) }}" class="btn btn-sm btn-outline-danger w-100">删除评分</a>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-secondary small mb-3">您尚未对此电影评分，快来给出您的分数吧！</p>
+                    <form action="{{ url_for('rate') }}" method="POST">
+                        <input type="hidden" name="movie_id" value="{{ movie.movie_id }}">
+                        <div class="input-group input-group-sm mb-3">
+                            <label class="input-group-text bg-dark text-white border-secondary">分数</label>
+                            <input type="number" name="score" min="1" max="10" step="0.5" class="form-control bg-dark text-white border-secondary" value="8.0" required>
+                        </div>
+                        <button type="submit" class="btn btn-danger btn-sm w-100">提交评分</button>
+                    </form>
+                    {% endif %}
+
+                    <!-- 修改评分折叠框 -->
+                    <div class="collapse mt-3" id="editRatingCollapse">
+                        <form action="{{ url_for('rate') }}" method="POST" class="p-2 border border-secondary rounded">
+                            <input type="hidden" name="movie_id" value="{{ movie.movie_id }}">
+                            <div class="input-group input-group-sm mb-2">
+                                <label class="input-group-text bg-dark text-white border-secondary">分数</label>
+                                <input type="number" name="score" min="1" max="10" step="0.5" class="form-control bg-dark text-white border-secondary" value="{{ my_rating or 8.0 }}" required>
+                            </div>
+                            <button type="submit" class="btn btn-warning btn-sm w-100">提交更新</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：电影详情内容与打分历史 -->
+        <div class="col-md-8">
+            <div class="p-4 bg-dark rounded border border-secondary">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                    <h1 class="text-white mb-0">{{ movie.title }}</h1>
+                    <span class="fs-3 text-warning font-weight-bold"><i class="fa-solid fa-star me-2"></i>{{ movie.rating }} <span class="text-secondary" style="font-size: 1rem;">/10</span></span>
+                </div>
+                
+                <!-- 基础标签属性 -->
+                <div class="mb-4">
+                    <span class="badge bg-danger p-2 me-2" style="font-size: 0.8rem;">{{ movie.year }} 年</span>
+                    {% for g in movie.genre.split(',') %}
+                    <span class="badge bg-secondary p-2 me-1" style="font-size: 0.8rem;">{{ g }}</span>
+                    {% endfor %}
+                    <span class="text-secondary ms-2 small"><i class="fa-solid fa-user-check me-1"></i>共 {{ movie.vote_count }} 人评过</span>
+                </div>
+
+                <hr class="border-secondary">
+
+                <!-- 演职员信息 -->
+                <div class="row mb-3">
+                    <div class="col-sm-3 text-secondary font-weight-bold">导演:</div>
+                    <div class="col-sm-9 text-white">{{ movie.director or "未知导演" }}</div>
+                </div>
+                <div class="row mb-4">
+                    <div class="col-sm-3 text-secondary font-weight-bold">主演:</div>
+                    <div class="col-sm-9 text-white">
+                        {% if movie.actors %}
+                        {% for a in movie.actors.split(',') %}
+                        <span class="me-2 text-decoration-underline" style="cursor: default;">{{ a }}</span>
+                        {% endfor %}
+                        {% else %}
+                        暂无演职员信息
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 简介 -->
+                <h5 class="text-white mb-2"><i class="fa-solid fa-align-left text-danger me-2"></i>剧情简介</h5>
+                <p class="text-light lh-lg" style="font-size: 0.95rem; text-align: justify;">
+                    {{ movie.overview or "该电影暂无详细的中文剧情简介，欢迎管理员在数据库后台管理页面中编辑补充！" }}
+                </p>
+
+                <hr class="border-secondary mt-4 mb-4">
+
+                <!-- 评分分布直方图 (Rating Distribution Chart) -->
+                <h5 class="text-white mb-3"><i class="fa-solid fa-chart-column text-danger me-2"></i>评分分布直方图</h5>
+                {% if movie_chart %}
+                <div class="text-center bg-black p-3 rounded border border-secondary">
+                    <img src="{{ url_for('static', filename=movie_chart) }}?v={{ range(1, 9999)|random }}" class="img-fluid rounded" alt="该电影评分直方图" style="max-height: 280px; width: auto;">
+                </div>
+                {% else %}
+                <p class="text-secondary small">该电影暂无打分记录，暂时无法绘制评分直方图。</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

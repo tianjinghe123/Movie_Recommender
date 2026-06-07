@@ -1,0 +1,466 @@
+{% extends "base.html" %}
+
+{% block title %}后台管理 - 电影推荐系统{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h2 class="text-white mb-4"><i class="fa-solid fa-database text-danger me-2"></i>数据库控制台 (Admin CRUD)</h2>
+
+    <!-- 选项卡导航 (Bootstrap Nav Tabs) -->
+    <ul class="nav nav-tabs mb-4" id="adminTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link text-light {% if not q_user and not q_rating %}active{% endif %}" id="movies-tab" data-bs-toggle="tab" data-bs-target="#movies-panel" type="button"><i class="fa-solid fa-film me-2 text-danger"></i>Movie 表</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link text-light {% if q_user %}active{% endif %}" id="users-tab" data-bs-toggle="tab" data-bs-target="#users-panel" type="button"><i class="fa-solid fa-users me-2 text-success"></i>User 表</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link text-light {% if q_rating %}active{% endif %}" id="ratings-tab" data-bs-toggle="tab" data-bs-target="#ratings-panel" type="button"><i class="fa-solid fa-star me-2 text-warning"></i>Rating 表</button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="adminTabsContent">
+        <!-- ==========================================
+             选项卡 1：MOVIE 表管理
+             ========================================== -->
+        <div class="tab-pane fade {% if not q_user and not q_rating %}show active{% endif %}" id="movies-panel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <form class="d-flex gap-2" method="GET" action="{{ url_for('admin') }}">
+                    <input type="text" name="q_movie" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="搜索电影名..." value="{{ q_movie }}">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i></button>
+                </form>
+                <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#createMovieModal"><i class="fa-solid fa-plus me-1"></i>新增电影记录</button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-dark table-striped align-middle table-hover">
+                    <thead>
+                        <tr>
+                            <th>电影 ID</th><th>电影名</th><th>电影类别</th><th>评分</th><th>年份</th><th>导演</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in movies %}
+                        <tr>
+                            <td class="font-monospace text-secondary">{{ m.movie_id }}</td>
+                            <td class="text-white font-weight-bold">{{ m.title }}</td>
+                            <td>{{ m.genre }}</td>
+                            <td class="text-warning font-weight-bold">{{ m.rating }}</td>
+                            <td class="font-monospace">{{ m.year }}</td>
+                            <td>{{ m.director or '未知' }}</td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <button class="btn btn-xs btn-outline-warning py-0 px-2" onclick="editMovie('{{ m.movie_id }}', '{{ m.title|e }}', '{{ m.genre|e }}', '{{ m.rating }}', '{{ m.year }}', '{{ m.director|e }}', '{{ m.actors|e }}', '{{ m.overview|e }}', '{{ m.poster_url|e }}', '{{ m_page }}')">编辑</button>
+                                    <a href="{{ url_for('admin_delete_movie', movie_id=m.movie_id) }}" class="btn btn-xs btn-outline-danger py-0 px-2" onclick="return confirm('确定删除电影《{{ m.title }}》吗？将会级联删除该电影的所有打分记录！')">删除</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            {% if m_total_pages > 1 %}
+            <nav class="d-flex justify-content-center mt-3">
+                <ul class="pagination pagination-sm">
+                    <li class="page-item {% if m_page == 1 %}disabled{% endif %}"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('admin', movie_page=m_page-1, q_movie=q_movie) }}">上一页</a></li>
+                    {% for p in range([1, m_page-2]|max, [m_total_pages, m_page+2]|min + 1) %}
+                    <li class="page-item {% if p == m_page %}active{% endif %}"><a class="page-link {% if p == m_page %}bg-danger border-danger text-white{% else %}bg-dark text-white border-secondary{% endif %}" href="{{ url_for('admin', movie_page=p, q_movie=q_movie) }}">{{ p }}</a></li>
+                    {% endfor %}
+                    <li class="page-item {% if m_page == m_total_pages %}disabled{% endif %}"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('admin', movie_page=m_page+1, q_movie=q_movie) }}">下一页</a></li>
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+
+        <!-- ==========================================
+             选项卡 2：USER 表管理
+             ========================================== -->
+        <div class="tab-pane fade {% if q_user %}show active{% endif %}" id="users-panel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <form class="d-flex gap-2" method="GET" action="{{ url_for('admin') }}">
+                    <input type="text" name="q_user" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="搜索用户ID/名称..." value="{{ q_user }}">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i></button>
+                </form>
+                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#createUserModal"><i class="fa-solid fa-plus me-1"></i>新增用户记录</button>
+            </div>
+
+            <div class="table-responsive" style="max-width: 600px; margin: 0 auto;">
+                <table class="table table-dark table-striped align-middle table-hover">
+                    <thead>
+                        <tr>
+                            <th>用户 ID</th><th>用户名称</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td class="font-monospace text-secondary">{{ u.user_id }}</td>
+                            <td class="text-white font-weight-bold">{{ u.username }}</td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <button class="btn btn-xs btn-outline-warning py-0 px-2" onclick="editUser('{{ u.user_id }}', '{{ u.username|e }}', '{{ u_page }}')">重命名</button>
+                                    <a href="{{ url_for('admin_delete_user', user_id=u.user_id) }}" class="btn btn-xs btn-outline-danger py-0 px-2" onclick="return confirm('确定删除用户 {{ u.username }} 吗？将会级联删除该用户的所有打分！')">删除</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            {% if u_total_pages > 1 %}
+            <nav class="d-flex justify-content-center mt-3">
+                <ul class="pagination pagination-sm">
+                    <li class="page-item {% if u_page == 1 %}disabled{% endif %}"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('admin', user_page=u_page-1, q_user=q_user) }}">上一页</a></li>
+                    {% for p in range([1, u_page-2]|max, [u_total_pages, u_page+2]|min + 1) %}
+                    <li class="page-item {% if p == u_page %}active{% endif %}"><a class="page-link {% if p == u_page %}bg-success border-success text-white{% else %}bg-dark text-white border-secondary{% endif %}" href="{{ url_for('admin', user_page=p, q_user=q_user) }}">{{ p }}</a></li>
+                    {% endfor %}
+                    <li class="page-item {% if u_page == u_total_pages %}disabled{% endif %}"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('admin', user_page=u_page+1, q_user=q_user) }}">下一页</a></li>
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+
+        <!-- ==========================================
+             选项卡 3：RATING 表管理
+             ========================================== -->
+        <div class="tab-pane fade {% if q_rating %}show active{% endif %}" id="ratings-panel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <form class="d-flex gap-2" method="GET" action="{{ url_for('admin') }}">
+                    <input type="text" name="q_rating" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="搜索用户ID/电影ID..." value="{{ q_rating }}">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i></button>
+                </form>
+                <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#createRatingModal"><i class="fa-solid fa-plus me-1"></i>新增评分记录</button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-dark table-striped align-middle table-hover">
+                    <thead>
+                        <tr>
+                            <th>打分流水号</th><th>用户 ID</th><th>电影 ID</th><th>对应电影名称</th><th class="text-warning">给出的评分</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in ratings %}
+                        <tr>
+                            <td class="font-monospace text-secondary">{{ r.id }}</td>
+                            <td class="font-monospace">用户 {{ r.user_id }}</td>
+                            <td class="font-monospace">电影 {{ r.movie_id }}</td>
+                            <td class="text-white">{{ r.movie_title }}</td>
+                            <td class="text-warning font-weight-bold">{{ r.score }}</td>
+                            <td>
+                                <div class="d-flex gap-1">
+                                    <button class="btn btn-xs btn-outline-warning py-0 px-2" onclick="editRating('{{ r.user_id }}', '{{ r.movie_id }}', '{{ r.score }}', '{{ r_page }}')">修改分值</button>
+                                    <a href="{{ url_for('admin_delete_rating', user_id=r.user_id, movie_id=r.movie_id) }}" class="btn btn-xs btn-outline-danger py-0 px-2" onclick="return confirm('确定删除该条评分记录吗？')">删除</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            {% if r_total_pages > 1 %}
+            <nav class="d-flex justify-content-center mt-3">
+                <ul class="pagination pagination-sm">
+                    <li class="page-item {% if r_page == 1 %}disabled{% endif %}"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('admin', rating_page=r_page-1, q_rating=q_rating) }}">上一页</a></li>
+                    {% for p in range([1, r_page-2]|max, [r_total_pages, r_page+2]|min + 1) %}
+                    <li class="page-item {% if p == r_page %}active{% endif %}"><a class="page-link {% if p == r_page %}bg-warning border-warning text-white{% else %}bg-dark text-white border-secondary{% endif %}" href="{{ url_for('admin', rating_page=p, q_rating=q_rating) }}">{{ p }}</a></li>
+                    {% endfor %}
+                    <li class="page-item {% if r_page == r_total_pages %}disabled{% endif %}"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('admin', rating_page=r_page+1, q_rating=q_rating) }}">下一页</a></li>
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ==========================================
+     模态弹窗定义 (Modals)
+     ========================================== -->
+
+<!-- 1. 新增电影 Modal -->
+<div class="modal fade" id="createMovieModal" tabindex="-1">
+    <div class="modal-dialog bg-dark">
+        <div class="modal-content bg-dark border-secondary text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">新增电影数据</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_create_movie') }}" method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">电影 ID (TMDB 编号)</label>
+                        <input type="number" name="movie_id" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">电影名称</label>
+                        <input type="text" name="title" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">类型 (逗号隔开)</label>
+                        <input type="text" name="genre" class="form-control bg-black text-white border-secondary" placeholder="如: 动作,冒险" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="form-label small">综合评分 (0-10)</label>
+                            <input type="number" name="rating" min="0" max="10" step="0.1" class="form-control bg-black text-white border-secondary" value="7.0" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label small">上映年份</label>
+                            <input type="number" name="year" class="form-control bg-black text-white border-secondary" value="2023" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">导演名称</label>
+                        <input type="text" name="director" class="form-control bg-black text-white border-secondary">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">主演演员列表</label>
+                        <input type="text" name="actors" class="form-control bg-black text-white border-secondary">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">海报链接 (Poster URL)</label>
+                        <input type="text" name="poster_url" class="form-control bg-black text-white border-secondary">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">剧情简介</label>
+                        <textarea name="overview" rows="3" class="form-control bg-black text-white border-secondary"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger btn-sm">保存入库</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 2. 编辑电影 Modal -->
+<div class="modal fade" id="editMovieModal" tabindex="-1">
+    <div class="modal-dialog bg-dark">
+        <div class="modal-content bg-dark border-secondary text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">编辑电影详情</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_update_movie') }}" method="POST">
+                <input type="hidden" name="page" id="edit-movie-page">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">电影 ID (不可更改)</label>
+                        <input type="number" name="movie_id" id="edit-movie-id" class="form-control bg-black text-secondary border-secondary" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">电影名称</label>
+                        <input type="text" name="title" id="edit-movie-title" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">类型</label>
+                        <input type="text" name="genre" id="edit-movie-genre" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="form-label small">综合评分 (0-10)</label>
+                            <input type="number" name="rating" id="edit-movie-rating" min="0" max="10" step="0.1" class="form-control bg-black text-white border-secondary" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label small">上映年份</label>
+                            <input type="number" name="year" id="edit-movie-year" class="form-control bg-black text-white border-secondary" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">导演名称</label>
+                        <input type="text" name="director" id="edit-movie-director" class="form-control bg-black text-white border-secondary">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">主演演员列表</label>
+                        <input type="text" name="actors" id="edit-movie-actors" class="form-control bg-black text-white border-secondary">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">海报链接 (Poster URL)</label>
+                        <input type="text" name="poster_url" id="edit-movie-poster" class="form-control bg-black text-white border-secondary">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">剧情简介</label>
+                        <textarea name="overview" id="edit-movie-overview" rows="3" class="form-control bg-black text-white border-secondary"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning btn-sm">提交更新</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3. 新增用户 Modal -->
+<div class="modal fade" id="createUserModal" tabindex="-1">
+    <div class="modal-dialog bg-dark">
+        <div class="modal-content bg-dark border-secondary text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">新增用户数据</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_create_user') }}" method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">分配的用户 ID</label>
+                        <input type="number" name="user_id" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">用户命名名称</label>
+                        <input type="text" name="username" class="form-control bg-black text-white border-secondary" placeholder="如: 用户X / 小红" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-success btn-sm">保存入库</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 4. 编辑用户 Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog bg-dark">
+        <div class="modal-content bg-dark border-secondary text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">修改用户名称</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_update_user') }}" method="POST">
+                <input type="hidden" name="page" id="edit-user-page">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">用户 ID (不可更改)</label>
+                        <input type="number" name="user_id" id="edit-user-id" class="form-control bg-black text-secondary border-secondary" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">修改后的名称</label>
+                        <input type="text" name="username" id="edit-user-name" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning btn-sm">提交重命名</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 5. 新增评分 Modal -->
+<div class="modal fade" id="createRatingModal" tabindex="-1">
+    <div class="modal-dialog bg-dark">
+        <div class="modal-content bg-dark border-secondary text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">新增评分关系</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_create_rating') }}" method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">打分用户 ID</label>
+                        <input type="number" name="user_id" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">目标电影 ID</label>
+                        <input type="number" name="movie_id" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">评分分值 (0-10)</label>
+                        <input type="number" name="score" min="0" max="10" step="0.5" class="form-control bg-black text-white border-secondary" value="8.0" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning btn-sm">保存评分</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 6. 编辑评分 Modal -->
+<div class="modal fade" id="editRatingModal" tabindex="-1">
+    <div class="modal-dialog bg-dark">
+        <div class="modal-content bg-dark border-secondary text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">修改评分分值</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_update_rating') }}" method="POST">
+                <input type="hidden" name="page" id="edit-rating-page">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">打分用户 ID</label>
+                        <input type="number" name="user_id" id="edit-rating-uid" class="form-control bg-black text-secondary border-secondary" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">目标电影 ID</label>
+                        <input type="number" name="movie_id" id="edit-rating-mid" class="form-control bg-black text-secondary border-secondary" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">调整后的评分分值 (0-10)</label>
+                        <input type="number" name="score" id="edit-rating-score" min="0" max="10" step="0.5" class="form-control bg-black text-white border-secondary" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning btn-sm">提交分值修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // JS 动态填充编辑模态弹窗的值 (Prefilling values dynamically to reduce HTML boilerplate)
+    
+    function editMovie(id, title, genre, rating, year, director, actors, overview, poster, page) {
+        document.getElementById('edit-movie-id').value = id;
+        document.getElementById('edit-movie-title').value = title;
+        document.getElementById('edit-movie-genre').value = genre;
+        document.getElementById('edit-movie-rating').value = rating;
+        document.getElementById('edit-movie-year').value = year;
+        document.getElementById('edit-movie-director').value = director;
+        document.getElementById('edit-movie-actors').value = actors;
+        document.getElementById('edit-movie-overview').value = overview;
+        document.getElementById('edit-movie-poster').value = poster;
+        document.getElementById('edit-movie-page').value = page;
+        
+        var modal = new bootstrap.Modal(document.getElementById('editMovieModal'));
+        modal.show();
+    }
+
+    function editUser(id, name, page) {
+        document.getElementById('edit-user-id').value = id;
+        document.getElementById('edit-user-name').value = name;
+        document.getElementById('edit-user-page').value = page;
+        
+        var modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+        modal.show();
+    }
+
+    function editRating(uid, mid, score, page) {
+        document.getElementById('edit-rating-uid').value = uid;
+        document.getElementById('edit-rating-mid').value = mid;
+        document.getElementById('edit-rating-score').value = score;
+        document.getElementById('edit-rating-page').value = page;
+        
+        var modal = new bootstrap.Modal(document.getElementById('editRatingModal'));
+        modal.show();
+    }
+</script>
+{% endblock %}

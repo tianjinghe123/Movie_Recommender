@@ -31,8 +31,7 @@
     <div class="container">
         <h1>用户管理</h1>
         <form class="add-form" method="POST" action="/add_user">
-            <input type="text" name="username" placeholder="输入新用户名..." required>
-            <button type="submit">添加用户</button>
+            <button type="submit" style="flex: unset; width: 100%;">添加新用户</button>
         </form>
         {% for u in users %}
         <div class="user-card">

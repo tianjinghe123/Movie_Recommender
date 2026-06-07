@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}电影数据分析与推荐系统{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bs-body-bg: #141414;
+            --bs-body-color: #E5E5E5;
+            --primary-color: #E50914; /* Netflix Red */
+            --card-bg: #1F1F1F;
+            --navbar-bg: #090909;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+            background-color: var(--bs-body-bg);
+            color: var(--bs-body-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Netflix style Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #141414;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-color);
+        }
+
+        .navbar {
+            background-color: var(--navbar-bg) !important;
+            border-bottom: 2px solid #222;
+        }
+        .navbar-brand {
+            color: var(--primary-color) !important;
+            font-weight: 800;
+            font-size: 1.6rem;
+            letter-spacing: 1.5px;
+        }
+        .nav-link {
+            color: #ccc !important;
+            font-size: 0.95rem;
+            font-weight: 500;
+            margin: 0 5px;
+            transition: color 0.2s ease-in-out;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: white !important;
+            border-bottom: 2px solid var(--primary-color);
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid #2d2d2d;
+            border-radius: 8px;
+            transition: transform 0.25s ease-in-out, box-shadow 0.25s ease-in-out;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+            border-color: #444;
+        }
+        .card-title {
+            color: white;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        .btn-primary:hover {
+            background-color: #b80710;
+            border-color: #b80710;
+        }
+
+        footer {
+            background-color: #090909;
+            border-top: 1px solid #222;
+            padding: 1.5rem 0;
+            margin-top: auto;
+            color: #666;
+            font-size: 0.85rem;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-dark py-2 sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}"><i class="fa-solid fa-play-circle me-2"></i>MOVIE REC</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="{{ url_for('index') }}"><i class="fa-solid fa-gauge me-1"></i>仪表盘</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == '/movies' %}active{% endif %}" href="{{ url_for('movies') }}"><i class="fa-solid fa-film me-1"></i>电影库</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == '/my_ratings' %}active{% endif %}" href="{{ url_for('my_ratings') }}"><i class="fa-solid fa-star me-1"></i>我的评分</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == '/analysis' %}active{% endif %}" href="{{ url_for('analysis') }}"><i class="fa-solid fa-chart-line me-1"></i>数据分析</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == '/admin' %}active{% endif %}" href="{{ url_for('admin') }}"><i class="fa-solid fa-database me-1"></i>后台管理</a>
+                    </li>
+                </ul>
+
+                <!-- 用户切换下拉框 -->
+                <div class="d-flex align-items-center">
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" id="userDropdown" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-user-circle me-1"></i>个人信息
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end bg-dark" style="max-height: 250px; overflow-y: auto; border: 1px solid #333;">
+                            {% for u in all_users %}
+                            <li>
+                                <a class="dropdown-item text-light py-1 {% if u.user_id == current_user_id %}bg-danger text-white{% endif %}" href="{{ url_for('switch_user', user_id=u.user_id) }}">
+                                    {% if u.user_id == current_user_id %}你 (ID: {{ u.user_id }}){% else %}用户 {{ u.user_id }}{% endif %}
+                                </a>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-shrink-0">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="text-center">
+        <div class="container">
+            <p class="mb-1">© 2026 Movie Recommender. 基于 Python & SQLite 电影数据分析与推荐系统</p>
+            <p class="mb-0">Powered by Bootstrap 5 & Matplotlib | 课程设计答辩级演示系统</p>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 Bundle JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

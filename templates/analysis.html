@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}数据分析 - 电影推荐系统{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2 class="text-white"><i class="fa-solid fa-chart-line text-danger me-2"></i>多维度数据分析看板</h2>
+            <p class="text-secondary mb-0">通过电影评分、类型占比、上映趋势以及推荐性能对比进行深度可视化展示。</p>
+        </div>
+        <div class="col-md-4 text-md-end mt-2 mt-md-0">
+            <a href="{{ url_for('analysis') }}" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-arrows-rotate me-1"></i>重新生成分析图表</a>
+        </div>
+    </div>
+
+    <!-- 图表网格展示 (2-Column Grid) -->
+    <div class="row g-4 mb-5">
+        <!-- 1. 个人评分分布图 -->
+        <div class="col-md-6">
+            <div class="card p-3 bg-dark border-secondary h-100">
+                <h5 class="text-white mb-1"><i class="fa-solid fa-chart-bar text-danger me-2"></i>1. 个人评分分布直方图</h5>
+                <p class="text-secondary small mb-3">展示您自己所打过的所有电影评分的分值分布：</p>
+                {% if rating_dist_chart %}
+                <img src="{{ url_for('static', filename=rating_dist_chart) }}?v={{ range(1, 9999)|random }}" class="img-fluid rounded" alt="个人评分分布">
+                {% else %}
+                <div class="bg-black rounded d-flex align-items-center justify-content-center text-secondary" style="height: 300px;">您暂无评分数据，请前往电影库进行评分！</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 2. 用户喜好雷达图 -->
+        <div class="col-md-6">
+            <div class="card p-3 bg-dark border-secondary h-100">
+                <h5 class="text-white mb-1"><i class="fa-solid fa-compass text-danger me-2"></i>2. 个人兴趣特征雷达图</h5>
+                <p class="text-secondary small mb-3">基于你高分打分的电影类型计算的喜好六维度轴分布：</p>
+                {% if user_radar_chart %}
+                <img src="{{ url_for('static', filename=user_radar_chart) }}?v={{ range(1, 9999)|random }}" class="img-fluid rounded" alt="偏好类型雷达图">
+                {% else %}
+                <div class="bg-black rounded d-flex flex-column align-items-center justify-content-center text-secondary p-4" style="height: 300px;">
+                    <i class="fa-solid fa-circle-exclamation fs-3 mb-2 text-danger"></i>
+                    <span>当前登录用户暂无大于或等于 6.0 分的评分记录，雷达图未生成！</span>
+                    <a href="{{ url_for('movies') }}" class="btn btn-xs btn-outline-danger mt-3 py-1 px-3">去为电影评分</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+
+{% block title %}推荐中心 - 电影推荐系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 算法流程线 (Flowchart Styling) */
+    .flowchart-step {
+        position: relative;
+        padding-left: 40px;
+        margin-bottom: 25px;
+    }
+    .flowchart-step::before {
+        content: '';
+        position: absolute;
+        left: 14px;
+        top: 24px;
+        bottom: -30px;
+        width: 2px;
+        background-color: #333;
+    }
+    .flowchart-step:last-child::before {
+        display: none;
+    }
+    .flowchart-icon {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background-color: var(--primary-color);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        z-index: 1;
+    }
+    .flowchart-content {
+        background-color: #1a1a1a;
+        border: 1px solid #333;
+        border-radius: 6px;
+        padding: 12px 15px;
+    }
+
+    /* 评分矩阵热力图样式 */
+    .matrix-table th {
+        font-size: 0.75rem;
+        text-align: center;
+        background-color: #0d0d0d !important;
+    }
+    .matrix-table td {
+        font-size: 0.8rem;
+        text-align: center;
+        font-family: monospace;
+    }
+    .cell-rated {
+        background-color: rgba(229, 9, 20, 0.45) !important; /* 中心化高分红色 */
+        color: white !important;
+        font-weight: bold;
+    }
+    .cell-unrated {
+        background-color: #222 !important; /* 缺失值深灰 */
+        color: #555 !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h2 class="text-white mb-4"><i class="fa-solid fa-wand-magic-sparkles text-danger me-2"></i>个性化算法中心</h2>
+
+    <!-- 顶部性能提示与切换 -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card p-3 border-danger bg-danger bg-opacity-10 text-white">
+                <h6 class="mb-2 text-danger"><i class="fa-solid fa-gauge-high me-1"></i>协同过滤 (CF) 计算耗时</h6>
+                <p class="mb-0 fs-4 font-monospace text-white">{{ "%.4f"|format(cf_time) }} 秒</p>
+                <small class="text-secondary">使用 sklearn.metrics.pairwise.cosine_similarity 快速求出相似性</small>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card p-3 border-secondary bg-dark text-white">
+                <h6 class="mb-2 text-secondary"><i class="fa-solid fa-gauge-high me-1"></i>基于内容推荐 (CB) 计算耗时</h6>
+                <p class="mb-0 fs-4 font-monospace text-light">{{ "%.4f"|format(cb_time) }} 秒</p>
+                <small class="text-secondary">已优化：在循环外预计算并缓存了用户偏好类别特征向量</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-5">
+        <!-- 左侧：相似用户与CF计算流程图 -->
+        <div class="col-md-5">
+            <!-- 相似度计算结果 -->
+            <div class="card p-3 bg-dark border-secondary mb-4">
+                <h5 class="text-white mb-3"><i class="fa-solid fa-users-viewfinder text-danger me-2"></i>相似用户计算结果 (余弦相似度)</h5>
+                {% if sim_users %}
+                <table class="table table-dark table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>目标用户</th>
+                            <th>最相似用户</th>
+                            <th class="text-center">余弦相似度</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for uid, sim in sim_users %}
+                        <tr>
+                            <td>用户 {{ current_user_id }}</td>
+                            <td>用户 {{ uid }}</td>
+                            <td class="text-center font-monospace text-warning">{{ "%.2f"|format(sim * 100) }}%</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-secondary small mb-0">尚未计算出高相似度邻居用户。</p>
+                {% endif %}
+            </div>
+
+            <!-- CF流程图 (Flowchart) -->
+            <div class="card p-3 bg-dark border-secondary">
+                <h5 class="text-white mb-3"><i class="fa-solid fa-diagram-project text-danger me-2"></i>用户协同过滤 (User-CF) 计算流程</h5>
+                
+                <div class="flowchart-step">
+                    <div class="flowchart-icon">1</div>
+                    <div class="flowchart-content">
+                        <strong class="text-white">构建中心化评分矩阵</strong>
+                        <p class="text-secondary small mb-0 mt-1">提取打分数据，用 NumPy 对打分按用户均值归一化，缺失值使用 0 填充。</p>
+                    </div>
+                </div>
+                
+                <div class="flowchart-step">
+                    <div class="flowchart-icon">2</div>
+                    <div class="flowchart-content">
+                        <strong class="text-white">计算余弦相似度</strong>
+                        <p class="text-secondary small mb-0 mt-1">调用 sklearn 相似度接口，计算当前用户与其余 609 个用户的特征向量夹角。</p>
+                    </div>
+                </div>
+
+                <div class="flowchart-step">
+                    <div class="flowchart-icon">3</div>
+                    <div class="flowchart-content">
+                        <strong class="text-white">定位 Top K 邻居</strong>
+                        <p class="text-secondary small mb-0 mt-1">按相似度降序过滤，找出前 15 位最志同道合的关联用户。</p>
+                    </div>
+                </div>
+
+                <div class="flowchart-step">
+                    <div class="flowchart-icon">4</div>
+                    <div class="flowchart-content">
+                        <strong class="text-white">相似度加权预测评分</strong>
+                        <p class="text-secondary small mb-0 mt-1">计算邻居们看过的电影，根据相似度系数大小加权求和，预测出候选电影分数。</p>
+                    </div>
+                </div>
+
+                <div class="flowchart-step">
+                    <div class="flowchart-icon">5</div>
+                    <div class="flowchart-content">
+                        <strong class="text-white">排序生成个性化推荐</strong>
+                        <p class="text-secondary small mb-0 mt-1">剔除用户已看电影，降序取前 10 部输出，并附加最相似用户作为推荐理由。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：NumPy 评分矩阵示意 -->
+        <div class="col-md-7">
+            <div class="card p-3 bg-dark border-secondary h-100">
+                <h5 class="text-white mb-1"><i class="fa-solid fa-table-cells text-danger me-2"></i>NumPy 用户-电影评分矩阵 (中心化截面)</h5>
+                <p class="text-secondary small mb-3">展示您以及相似用户在前10部热门电影上的打分中心化分值（未打分用 0/空 表示）：</p>
+                
+                {% if matrix_subset %}
+                <div class="table-responsive">
+                    <table class="table table-bordered table-dark matrix-table mb-0">
+                        <thead>
+                            <tr>
+                                <th style="background-color: #000;">用户 ID</th>
+                                {% for m_title in matrix_movies %}
+                                <th title="{{ m_title }}">{{ m_title }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u_name in matrix_users %}
+                            <tr>
+                                <td class="font-weight-bold" style="background-color: #0d0d0d; font-size: 0.8rem;">{{ u_name }}</td>
+                                {% set user_idx = loop.index0 %}
+                                {% for val in matrix_subset[user_idx] %}
+                                <td class="{% if val != 0.0 %}cell-rated{% else %}cell-unrated{% endif %}">
+                                    {{ val if val != 0.0 else "" }}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-3 d-flex gap-3 justify-content-end small">
+                    <div><span class="badge bg-danger bg-opacity-50 me-1">■</span>已评分 (中心化后偏离值)</div>
+                    <div><span class="badge bg-secondary bg-opacity-25 me-1">■</span>未评分 (填充为 0)</div>
+                </div>
+                {% else %}
+                <p class="text-secondary small my-5 text-center">暂无足够的交叉打分数据渲染矩阵。</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部：两款算法推荐结果展示 -->
+    <div class="row g-4">
+        <!-- 协同过滤推荐 -->
+        <div class="col-md-6">
+            <div class="card p-3 bg-dark border-secondary h-100">
+                <h4 class="text-white mb-3"><i class="fa-solid fa-users text-danger me-2"></i>协同过滤推荐结果 (User-CF)</h4>
+                {% if cf_recs %}
+                <div class="row g-3">
+                    {% for m, pred, reason in cf_recs %}
+                    <div class="col-12">
+                        <div class="p-3 bg-black rounded border border-secondary d-flex gap-3 align-items-center">
+                            {% if m.poster_url %}
+                            <img src="{{ m.poster_url }}" alt="{{ m.title }}" style="width: 50px; height: 75px; object-fit: cover;" class="rounded">
+                            {% else %}
+                            <div class="bg-secondary bg-opacity-25 rounded d-flex align-items-center justify-content-center text-secondary" style="width: 50px; height: 75px;">
+                                <i class="fa-solid fa-film"></i>
+                            </div>
+                            {% endif %}
+                            <div class="flex-grow-1 overflow-hidden">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h6 class="text-white text-truncate mb-1" style="max-width: 180px;">{{ m.title }}</h6>
+                                    <span class="text-warning font-weight-bold small">预测打分: {{ pred }}</span>
+                                </div>
+                                <span class="badge bg-secondary font-monospace" style="font-size: 0.7rem;">{{ m.year }} 年</span>
+                                <p class="text-secondary small mb-0 mt-2 text-truncate" title="{{ reason }}"><i class="fa-solid fa-quote-left me-1"></i>{{ reason }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-secondary small">协同过滤推荐结果生成失败，请先给更多电影打分。</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 基于内容推荐 -->
+        <div class="col-md-6">
+            <div class="card p-3 bg-dark border-secondary h-100">
+                <h4 class="text-white mb-3"><i class="fa-solid fa-tags text-danger me-2"></i>基于内容推荐结果 (Content-Based)</h4>
+                {% if cb_recs %}
+                <div class="row g-3">
+                    {% for m, score, reason in cb_recs %}
+                    <div class="col-12">
+                        <div class="p-3 bg-black rounded border border-secondary d-flex gap-3 align-items-center">
+                            {% if m.poster_url %}
+                            <img src="{{ m.poster_url }}" alt="{{ m.title }}" style="width: 50px; height: 75px; object-fit: cover;" class="rounded">
+                            {% else %}
+                            <div class="bg-secondary bg-opacity-25 rounded d-flex align-items-center justify-content-center text-secondary" style="width: 50px; height: 75px;">
+                                <i class="fa-solid fa-film"></i>
+                            </div>
+                            {% endif %}
+                            <div class="flex-grow-1 overflow-hidden">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h6 class="text-white text-truncate mb-1" style="max-width: 180px;">{{ m.title }}</h6>
+                                    <span class="text-danger font-weight-bold small">偏好得分: {{ score }}</span>
+                                </div>
+                                <span class="badge bg-secondary font-monospace" style="font-size: 0.7rem;">{{ m.year }} 年</span>
+                                <p class="text-secondary small mb-0 mt-2 text-truncate" title="{{ reason }}"><i class="fa-solid fa-quote-left me-1"></i>{{ reason }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-secondary small">基于内容推荐结果生成失败，请给至少 6.0 分以上的电影评分以确立您的类型偏好兴趣向量。</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

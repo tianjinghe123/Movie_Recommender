@@ -1,53 +1,129 @@
-<!doctype html>
-<html lang="zh">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>电影库</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f5f5f5; color: #333; }
-        .navbar { background: #2c3e50; padding: 1rem 2rem; display: flex; gap: 1.5rem; }
-        .navbar a { color: #ecf0f1; text-decoration: none; font-size: 1.05rem; }
-        .navbar a:hover { color: #3498db; }
-        .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
-        h1 { margin-bottom: 1rem; color: #2c3e50; }
-        table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        th { background: #2c3e50; color: white; padding: 0.75rem 1rem; text-align: left; }
-        td { padding: 0.75rem 1rem; border-bottom: 1px solid #eee; }
-        tr:hover { background: #f8f9fa; }
-        .tag { display: inline-block; background: #667eea; color: white; padding: 0.15rem 0.5rem; border-radius: 4px; margin: 0.1rem; font-size: 0.8rem; }
-        .rating { color: #e67e22; font-weight: bold; font-size: 1.05rem; }
-    </style>
-</head>
-<body>
-    <nav class="navbar">
-        <a href="/">首页</a>
-        <a href="/movies">电影库</a>
-        <a href="/users">用户管理</a>
-        <a href="/stats">数据统计</a>
-    </nav>
-    <div class="container">
-        <h1>电影库 ({{ movies|length }} 部)</h1>
-        <table>
-            <thead>
-                <tr>
-                    <th>ID</th><th>标题</th><th>年份</th><th>类型</th><th>导演</th><th>评分</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for m in movies %}
-                <tr>
-                    <td>{{ m.movie_id }}</td>
-                    <td>{{ m.title }}</td>
-                    <td>{{ m.year }}</td>
-                    <td>{% for g in m.genres %}<span class="tag">{{ g }}</span>{% endfor %}</td>
-                    <td>{{ m.director }}</td>
-                    <td class="rating">{{ m.rating }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+{% extends "base.html" %}
+
+{% block title %}电影库 - 电影推荐系统{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- 顶栏标题与检索 -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <h2 class="text-white"><i class="fa-solid fa-list-ul text-danger me-2"></i>探索电影库</h2>
+            <p class="text-secondary mb-0">发现并检索各种类型的海量电影 (共 {{ total_count }} 部)</p>
+        </div>
+        <div class="col-md-8 mt-3 mt-md-0">
+            <form class="row g-2 justify-content-md-end" method="GET" action="{{ url_for('movies') }}">
+                <!-- 类型筛选 -->
+                <div class="col-auto">
+                    <select class="form-select form-select-sm bg-dark text-white border-secondary" name="genre">
+                        <option value="">所有类型</option>
+                        {% for g in all_genres %}
+                        <option value="{{ g }}" {% if genre_filter == g %}selected{% endif %}>{{ g }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <!-- 关键字搜索 -->
+                <div class="col-md-5 col-8">
+                    <input type="text" class="form-control form-control-sm bg-dark text-white border-secondary" name="q" placeholder="输入电影名搜索..." value="{{ search_query }}">
+                </div>
+                <!-- 提交按钮 -->
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass me-1"></i>检索</button>
+                    {% if search_query or genre_filter %}
+                    <a href="{{ url_for('movies') }}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-rotate-left me-1"></i>重置</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
     </div>
-</body>
-</html>
+
+    <!-- 电影网格展示 -->
+    {% if movies %}
+    <div class="row row-cols-2 row-cols-md-4 g-4 mb-4">
+        {% for m in movies %}
+        <div class="col">
+            <div class="card h-100">
+                <a href="{{ url_for('movie_detail', movie_id=m.movie_id) }}">
+                    {% if m.poster_url %}
+                    <img src="{{ m.poster_url }}" class="card-img-top" alt="{{ m.title }}" style="height: 300px; object-fit: cover;">
+                    {% else %}
+                    <div class="card-img-top bg-dark d-flex flex-column align-items-center justify-content-center text-secondary" style="height: 300px;">
+                        <i class="fa-solid fa-film fs-1 mb-2 text-danger"></i>
+                        <span class="text-center px-2">{{ m.title }}</span>
+                    </div>
+                    {% endif %}
+                </a>
+                <div class="card-body p-3 d-flex flex-column">
+                    <h5 class="card-title text-truncate mb-2" title="{{ m.title }}">{{ m.title }}</h5>
+                    
+                    <!-- 标签 -->
+                    <div class="mb-3 text-truncate">
+                        {% for g in m.genre.split(',') %}
+                        <span class="badge bg-secondary me-1" style="font-size: 0.7rem;">{{ g }}</span>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-auto">
+                        <span class="text-secondary font-monospace" style="font-size: 0.8rem;"><i class="fa-solid fa-calendar me-1"></i>{{ m.year }}</span>
+                        <span class="text-warning font-weight-bold" style="font-size: 0.95rem;"><i class="fa-solid fa-star me-1"></i>{{ m.rating }}</span>
+                    </div>
+
+
+                    
+                    <!-- 详情链接按钮 -->
+                    <a href="{{ url_for('movie_detail', movie_id=m.movie_id) }}" class="btn btn-sm btn-outline-danger w-100 mt-2"><i class="fa-solid fa-circle-info me-1"></i>查看详情与评分</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- 分页控件 -->
+    {% if total_pages > 1 %}
+    <nav class="d-flex justify-content-center py-4">
+        <ul class="pagination pagination-sm">
+            <!-- 上一页 -->
+            <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                <a class="page-link bg-dark text-white border-secondary" href="{{ url_for('movies', page=page-1, q=search_query, genre=genre_filter) }}">上一页</a>
+            </li>
+            
+            <!-- 页码范围 (避免页码太多展示不下) -->
+            {% set start_page = [1, page - 3]|max %}
+            {% set end_page = [total_pages, page + 3]|min %}
+            
+            {% if start_page > 1 %}
+            <li class="page-item"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('movies', page=1, q=search_query, genre=genre_filter) }}">1</a></li>
+            {% if start_page > 2 %}
+            <li class="page-item disabled"><span class="page-link bg-dark text-white border-secondary">...</span></li>
+            {% endif %}
+            {% endif %}
+            
+            {% for p in range(start_page, end_page + 1) %}
+            <li class="page-item {% if p == page %}active{% endif %}">
+                <a class="page-link {% if p == page %}bg-danger border-danger text-white{% else %}bg-dark text-white border-secondary{% endif %}" href="{{ url_for('movies', page=p, q=search_query, genre=genre_filter) }}">{{ p }}</a>
+            </li>
+            {% endfor %}
+            
+            {% if end_page < total_pages %}
+            {% if end_page < total_pages - 1 %}
+            <li class="page-item disabled"><span class="page-link bg-dark text-white border-secondary">...</span></li>
+            {% endif %}
+            <li class="page-item"><a class="page-link bg-dark text-white border-secondary" href="{{ url_for('movies', page=total_pages, q=search_query, genre=genre_filter) }}">{{ total_pages }}</a></li>
+            {% endif %}
+            
+            <!-- 下一页 -->
+            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                <a class="page-link bg-dark text-white border-secondary" href="{{ url_for('movies', page=page+1, q=search_query, genre=genre_filter) }}">下一页</a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="alert alert-secondary bg-dark border-secondary text-secondary py-5 text-center my-4">
+        <i class="fa-solid fa-video-slash fs-1 mb-3"></i>
+        <h5>未找到匹配的电影</h5>
+        <p class="mb-0">请尝试更换检索关键字，或重置所有检索过滤器。</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
